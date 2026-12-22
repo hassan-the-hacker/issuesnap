@@ -16,7 +16,7 @@ Bug reports are often vague ("it doesn't work"), missing reproduction steps, env
 - **Light & Dark Mode:** Persistent theme toggle respecting system preferences.
 - **Reports Dashboard:** Search by title or description, filter by severity and status, sort by newest/oldest, edit reports, and delete with confirmation.
 - **Developer-Ready Exports:** Copy formatted Markdown, or download JSON and CSV exports.
-- **Secure Authentication & Isolation:** Supabase Auth with a 12-character strong password policy and PostgreSQL Row Level Security (RLS) so users can access only their own reports.
+- **Secure Authentication & Isolation:** Supabase Auth with an 8-character strong password policy and PostgreSQL Row Level Security (RLS) so users can access only their own reports.
 
 ## Technology Stack
 

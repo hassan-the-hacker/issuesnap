@@ -2,7 +2,11 @@ import { useNavigate } from 'react-router-dom';
 import { AppLayout } from '../components/Layout';
 import { BugReportForm } from '../components/BugReportForm';
 import { useAuth } from '../contexts/AuthContext';
-import { createBugReport, uploadScreenshot } from '../lib/bugReportsApi';
+import {
+  createBugReport,
+  serializeScreenshotPaths,
+  uploadScreenshot,
+} from '../lib/bugReportsApi';
 import type { BugReportInput } from '../types/bugReport';
 
 export function CreateReportPage() {
@@ -11,18 +15,20 @@ export function CreateReportPage() {
 
   const handleCreate = async (
     values: BugReportInput,
-    screenshotFile: File | null,
+    screenshotFiles: File[],
   ) => {
     if (!user) throw new Error('You must be signed in to submit a report.');
 
-    let screenshotPath: string | null = null;
-    if (screenshotFile) {
-      screenshotPath = await uploadScreenshot(user.id, screenshotFile);
-    }
+    const uploadedPaths =
+      screenshotFiles.length > 0
+        ? await Promise.all(
+          screenshotFiles.map((file) => uploadScreenshot(user.id, file)),
+        )
+        : [];
 
     const created = await createBugReport(user.id, {
       ...values,
-      screenshot_path: screenshotPath,
+      screenshot_path: serializeScreenshotPaths(uploadedPaths),
     });
 
     navigate(`/reports/${created.id}?created=1`, { replace: true });

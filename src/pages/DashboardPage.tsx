@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  BarChart3,
   CheckCircle2,
   Clock,
   Download,
@@ -14,6 +15,8 @@ import {
 } from 'lucide-react';
 import { AppLayout } from '../components/Layout';
 import { SeverityBadge, StatusBadge } from '../components/Badges';
+import { DashboardCharts } from '../components/DashboardCharts';
+import { SelectDropdown } from '../components/SelectDropdown';
 import { deleteBugReport, listBugReports } from '../lib/bugReportsApi';
 import { formatReportsAsCsv, triggerFileDownload } from '../lib/exportReport';
 import {
@@ -36,6 +39,7 @@ export function DashboardPage() {
 
   const [confirmDelete, setConfirmDelete] = useState<BugReport | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [showCharts, setShowCharts] = useState(true);
 
   const fetchReports = useCallback(async () => {
     setLoading(true);
@@ -123,16 +127,27 @@ export function DashboardPage() {
               Here&apos;s an overview of your bug reports.
             </p>
           </div>
-          {reports.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleExportCsv}
+              onClick={() => setShowCharts((prev) => !prev)}
+              aria-pressed={showCharts}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              Export CSV
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+              {showCharts ? 'Hide Charts' : 'Show Charts'}
             </button>
-          )}
+            {reports.length > 0 && (
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Export CSV
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -185,9 +200,11 @@ export function DashboardPage() {
           </div>
         </div>
 
+        {showCharts && <DashboardCharts reports={reports} />}
+
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="grid gap-3 md:grid-cols-4">
-            <div className="relative md:col-span-2">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="relative flex-1">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
                 aria-hidden="true"
@@ -202,52 +219,61 @@ export function DashboardPage() {
               />
             </div>
 
-            <div className="flex gap-2">
-              <select
-                aria-label="Filter by severity"
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+              <SelectDropdown
+                ariaLabel="Filter by severity"
                 value={severityFilter}
-                onChange={(e) =>
-                  setSeverityFilter(e.target.value as 'All' | Severity)
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                <option value="All">All Severities</option>
-                {SEVERITIES.map((sev) => (
-                  <option key={sev} value={sev}>
-                    {sev}
-                  </option>
-                ))}
-              </select>
+                onChange={setSeverityFilter}
+                className="min-w-[148px] flex-1 sm:flex-none"
+                options={[
+                  { value: 'All', label: 'All Severities' },
+                  ...SEVERITIES.map((sev) => ({
+                    value: sev,
+                    label: sev,
+                    dotClassName:
+                      sev === 'Critical'
+                        ? 'bg-rose-500'
+                        : sev === 'High'
+                          ? 'bg-red-500'
+                          : sev === 'Medium'
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500',
+                  })),
+                ]}
+              />
 
-              <select
-                aria-label="Filter by status"
+              <SelectDropdown
+                ariaLabel="Filter by status"
                 value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as 'All' | ReportStatus)
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                <option value="All">All Statuses</option>
-                {REPORT_STATUSES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-            </div>
+                onChange={setStatusFilter}
+                className="min-w-[142px] flex-1 sm:flex-none"
+                options={[
+                  { value: 'All', label: 'All Statuses' },
+                  ...REPORT_STATUSES.map((st) => ({
+                    value: st,
+                    label: st,
+                    dotClassName:
+                      st === 'Open'
+                        ? 'bg-blue-500'
+                        : st === 'In Progress'
+                          ? 'bg-amber-500'
+                          : st === 'Resolved'
+                            ? 'bg-emerald-500'
+                            : 'bg-slate-400',
+                  })),
+                ]}
+              />
 
-            <div>
-              <select
-                aria-label="Sort reports"
+              <SelectDropdown
+                ariaLabel="Sort reports"
                 value={sortOrder}
-                onChange={(e) =>
-                  setSortOrder(e.target.value as 'newest' | 'oldest')
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-              </select>
+                onChange={setSortOrder}
+                className="min-w-[138px] flex-1 sm:flex-none"
+                options={[
+                  { value: 'newest', label: 'Newest first' },
+                  { value: 'oldest', label: 'Oldest first' },
+                ]}
+              />
             </div>
           </div>
 

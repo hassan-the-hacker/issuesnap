@@ -29,6 +29,11 @@ export function SignUpPage() {
     setError(null);
     setSuccessMessage(null);
 
+    if (!fullName.trim()) {
+      setError('Please enter your full name.');
+      return;
+    }
+
     if (!validateEmail(email)) {
       setError('Please enter a valid email address.');
       return;
@@ -45,7 +50,7 @@ export function SignUpPage() {
     }
 
     setSubmitting(true);
-    const result = await signUp({ email, password, fullName });
+    const result = await signUp({ email, password, fullName: fullName.trim() });
     setSubmitting(false);
 
     if (result.error) {
@@ -64,7 +69,7 @@ export function SignUpPage() {
   };
 
   const requirements = [
-    { label: 'At least 12 characters', met: policy.checks.minLength },
+    { label: 'At least 8 characters', met: policy.checks.minLength },
     { label: 'One uppercase letter', met: policy.checks.uppercase },
     { label: 'One lowercase letter', met: policy.checks.lowercase },
     { label: 'One number', met: policy.checks.number },
@@ -147,11 +152,12 @@ export function SignUpPage() {
                   htmlFor="signup-name"
                   className="block text-sm font-medium text-slate-700 dark:text-slate-200"
                 >
-                  Full Name <span className="text-slate-400">(optional)</span>
+                  Full Name
                 </label>
                 <input
                   id="signup-name"
                   type="text"
+                  required
                   autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
@@ -194,7 +200,7 @@ export function SignUpPage() {
                     autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 12 characters"
+                    placeholder="At least 8 characters"
                     className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-10 pl-3.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   />
                   <button

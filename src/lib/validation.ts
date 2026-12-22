@@ -11,7 +11,7 @@ export interface PasswordPolicyResult {
   };
 }
 
-export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MIN_LENGTH = 8;
 
 export function validateEmail(email: string): boolean {
   const trimmed = email.trim();

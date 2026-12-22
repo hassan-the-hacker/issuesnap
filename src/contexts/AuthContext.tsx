@@ -25,6 +25,7 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (newPassword: string) => Promise<{ error: string | null }>;
+  updateProfile: (params: { fullName: string }) => Promise<{ error: string | null }>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -154,6 +155,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: null };
   };
 
+  const updateProfile: AuthContextValue['updateProfile'] = async ({
+    fullName,
+  }) => {
+    if (!supabase) {
+      return {
+        error: 'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.',
+      };
+    }
+    const { data, error } = await supabase.auth.updateUser({
+      data: { full_name: fullName.trim() },
+    });
+    if (error) {
+      return { error: error.message };
+    }
+    if (data.user) {
+      setUser(data.user);
+    }
+    return { error: null };
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -166,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         sendPasswordReset,
         updatePassword,
+        updateProfile,
       }}
     >
       {children}

@@ -21,11 +21,11 @@ describe('validateEmail', () => {
 });
 
 describe('evaluatePasswordPolicy', () => {
-  it('enforces minimum 12 characters and all character classes', () => {
-    const strong = evaluatePasswordPolicy('StrongPass12!');
+  it('enforces minimum 8 characters and all character classes', () => {
+    const strong = evaluatePasswordPolicy('Test@123');
     expect(strong.valid).toBe(true);
 
-    const tooShort = evaluatePasswordPolicy('Short1!');
+    const tooShort = evaluatePasswordPolicy('Ab1!xyz');
     expect(tooShort.valid).toBe(false);
     expect(tooShort.checks.minLength).toBe(false);
 

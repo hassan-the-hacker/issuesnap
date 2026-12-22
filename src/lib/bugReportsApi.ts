@@ -3,6 +3,33 @@ import type { BugReport, BugReportInput } from '../types/bugReport';
 
 const TABLE = 'bug_reports';
 const BUCKET = 'bug-screenshots';
+export const MAX_SCREENSHOTS = 5;
+
+export function parseScreenshotPaths(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.filter(
+          (item): item is string => typeof item === 'string' && item.length > 0,
+        );
+      }
+    } catch {
+      // Fall through to treat as a single path
+    }
+  }
+  return [trimmed];
+}
+
+export function serializeScreenshotPaths(paths: string[]): string | null {
+  const clean = paths.map((p) => p.trim()).filter(Boolean);
+  if (clean.length === 0) return null;
+  if (clean.length === 1) return clean[0];
+  return JSON.stringify(clean);
+}
 
 function requireClient() {
   if (!supabase) {
@@ -106,8 +133,9 @@ export async function updateBugReport(
 
 export async function deleteBugReport(report: BugReport): Promise<void> {
   const client = requireClient();
-  if (report.screenshot_path) {
-    await client.storage.from(BUCKET).remove([report.screenshot_path]);
+  const paths = parseScreenshotPaths(report.screenshot_path);
+  if (paths.length > 0) {
+    await client.storage.from(BUCKET).remove(paths);
   }
   const { error } = await client.from(TABLE).delete().eq('id', report.id);
   if (error) throw new Error(error.message);
@@ -140,4 +168,12 @@ export async function getScreenshotSignedUrl(
     .createSignedUrl(path, 3600);
   if (error) return null;
   return data.signedUrl;
+}
+
+export async function getScreenshotSignedUrls(
+  paths: string[],
+): Promise<string[]> {
+  if (paths.length === 0) return [];
+  const results = await Promise.all(paths.map((p) => getScreenshotSignedUrl(p)));
+  return results.filter((url): url is string => Boolean(url));
 }

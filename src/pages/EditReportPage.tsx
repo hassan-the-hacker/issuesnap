@@ -5,6 +5,7 @@ import { BugReportForm } from '../components/BugReportForm';
 import { useAuth } from '../contexts/AuthContext';
 import {
   getBugReport,
+  serializeScreenshotPaths,
   updateBugReport,
   uploadScreenshot,
 } from '../lib/bugReportsApi';
@@ -44,18 +45,23 @@ export function EditReportPage() {
 
   const handleUpdate = async (
     values: BugReportInput,
-    screenshotFile: File | null,
+    screenshotFiles: File[],
+    keptScreenshotPaths: string[],
   ) => {
     if (!id || !user || !report) throw new Error('Missing report context.');
 
-    let screenshotPath = report.screenshot_path;
-    if (screenshotFile) {
-      screenshotPath = await uploadScreenshot(user.id, screenshotFile);
-    }
+    const newPaths =
+      screenshotFiles.length > 0
+        ? await Promise.all(
+          screenshotFiles.map((file) => uploadScreenshot(user.id, file)),
+        )
+        : [];
+
+    const allPaths = [...keptScreenshotPaths, ...newPaths];
 
     await updateBugReport(id, {
       ...values,
-      screenshot_path: screenshotPath,
+      screenshot_path: serializeScreenshotPaths(allPaths),
     });
 
     navigate(`/reports/${id}?updated=1`, { replace: true });

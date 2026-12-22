@@ -15,6 +15,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { CreateReportPage } from './pages/CreateReportPage';
 import { ReportDetailPage } from './pages/ReportDetailPage';
 import { EditReportPage } from './pages/EditReportPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
@@ -80,6 +81,14 @@ export function App() {
               element={
                 <ProtectedRoute>
                   <EditReportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
                 </ProtectedRoute>
               }
             />

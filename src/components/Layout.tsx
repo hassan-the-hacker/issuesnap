@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   PlusCircle,
+  User as UserIcon,
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -143,6 +144,13 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                   >
                     Report Bug
                   </Link>
+                  <Link
+                    to="/profile"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Profile
+                  </Link>
                 </>
               )}
               <Link
@@ -217,22 +225,45 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                     How it works
                   </Link>
                 </li>
-                <li>
-                  <Link
-                    to="/login"
-                    className="text-slate-400 transition-colors hover:text-white"
-                  >
-                    Sign in
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/signup"
-                    className="text-slate-400 transition-colors hover:text-white"
-                  >
-                    Create account
-                  </Link>
-                </li>
+                {user ? (
+                  <>
+                    <li>
+                      <Link
+                        to="/dashboard"
+                        className="text-slate-400 transition-colors hover:text-white"
+                      >
+                        Dashboard
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        to="/reports/new"
+                        className="text-slate-400 transition-colors hover:text-white"
+                      >
+                        Report a Bug
+                      </Link>
+                    </li>
+                  </>
+                ) : (
+                  <>
+                    <li>
+                      <Link
+                        to="/login"
+                        className="text-slate-400 transition-colors hover:text-white"
+                      >
+                        Sign in
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        to="/signup"
+                        className="text-slate-400 transition-colors hover:text-white"
+                      >
+                        Create account
+                      </Link>
+                    </li>
+                  </>
+                )}
               </ul>
             </div>
 
@@ -340,6 +371,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
           >
             <PlusCircle className="h-4 w-4" aria-hidden="true" />
             Report Bug
+          </NavLink>
+          <NavLink
+            to="/profile"
+            onClick={() => setSidebarOpen(false)}
+            className={navLinkClass}
+          >
+            <UserIcon className="h-4 w-4" aria-hidden="true" />
+            Profile
           </NavLink>
           <NavLink
             to="/how-it-works"

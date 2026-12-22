@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Check,
   Lightbulb,
@@ -13,23 +13,26 @@ import {
   REPORT_STATUSES,
   SEVERITIES,
   type BugReportInput,
-  type Environment,
-  type Priority,
-  type ReportStatus,
-  type Severity,
 } from '../types/bugReport';
 import {
   validateBugReport,
   validateScreenshotFile,
   type BugReportValidationErrors,
 } from '../lib/validation';
+import {
+  MAX_SCREENSHOTS,
+  getScreenshotSignedUrls,
+  parseScreenshotPaths,
+} from '../lib/bugReportsApi';
+import { SelectDropdown } from './SelectDropdown';
 
 interface BugReportFormProps {
   mode: 'create' | 'edit';
   initialValues?: BugReportInput;
   onSubmit: (
     values: BugReportInput,
-    screenshotFile: File | null,
+    screenshotFiles: File[],
+    keptScreenshotPaths: string[],
   ) => Promise<void>;
   onCancel: () => void;
 }
@@ -84,11 +87,38 @@ export function BugReportForm({
         : [''],
   }));
 
-  const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
+  const [screenshotFiles, setScreenshotFiles] = useState<File[]>([]);
+  const [filePreviews, setFilePreviews] = useState<string[]>([]);
+  const [keptPaths, setKeptPaths] = useState<string[]>(() =>
+    parseScreenshotPaths(initialValues?.screenshot_path),
+  );
+  const [keptPreviews, setKeptPreviews] = useState<string[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const [errors, setErrors] = useState<BugReportValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const urls = screenshotFiles.map((file) => URL.createObjectURL(file));
+    setFilePreviews(urls);
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [screenshotFiles]);
+
+  useEffect(() => {
+    let active = true;
+    if (keptPaths.length === 0) {
+      setKeptPreviews([]);
+      return;
+    }
+    getScreenshotSignedUrls(keptPaths).then((urls) => {
+      if (active) setKeptPreviews(urls);
+    });
+    return () => {
+      active = false;
+    };
+  }, [keptPaths]);
 
   const handleStepChange = (index: number, nextValue: string) => {
     setValues((prev) => {
@@ -117,21 +147,50 @@ export function BugReportForm({
     });
   };
 
+  const totalScreenshots = keptPaths.length + screenshotFiles.length;
+
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     setFileError(null);
-    const file = e.target.files?.[0] ?? null;
-    if (!file) {
-      setScreenshotFile(null);
-      return;
-    }
-    const err = validateScreenshotFile(file);
-    if (err) {
-      setFileError(err);
-      setScreenshotFile(null);
+    const selected = Array.from(e.target.files ?? []);
+    if (selected.length === 0) return;
+
+    const remainingSlots = MAX_SCREENSHOTS - totalScreenshots;
+    if (remainingSlots <= 0) {
+      setFileError(`You can attach up to ${MAX_SCREENSHOTS} screenshots per report.`);
       e.target.value = '';
       return;
     }
-    setScreenshotFile(file);
+
+    const accepted: File[] = [];
+    for (const file of selected) {
+      if (accepted.length >= remainingSlots) {
+        setFileError(
+          `Only ${MAX_SCREENSHOTS} screenshots are allowed per report. Extra files were skipped.`,
+        );
+        break;
+      }
+      const err = validateScreenshotFile(file);
+      if (err) {
+        setFileError(err);
+        continue;
+      }
+      accepted.push(file);
+    }
+
+    if (accepted.length > 0) {
+      setScreenshotFiles((prev) => [...prev, ...accepted]);
+    }
+    e.target.value = '';
+  };
+
+  const removeNewFile = (index: number) => {
+    setFileError(null);
+    setScreenshotFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const removeKeptPath = (index: number) => {
+    setFileError(null);
+    setKeptPaths((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleAutoDetect = () => {
@@ -163,7 +222,8 @@ export function BugReportForm({
             .map((s) => s.trim())
             .filter(Boolean),
         },
-        screenshotFile,
+        screenshotFiles,
+        keptPaths,
       );
     } catch (err) {
       setSubmitError(
@@ -356,23 +416,27 @@ export function BugReportForm({
             >
               Severity
             </label>
-            <select
+            <SelectDropdown
               id="bug-severity"
+              ariaLabel="Severity"
               value={values.severity}
-              onChange={(e) =>
-                setValues((prev) => ({
-                  ...prev,
-                  severity: e.target.value as Severity,
-                }))
+              onChange={(severity) =>
+                setValues((prev) => ({ ...prev, severity }))
               }
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              {SEVERITIES.map((sev) => (
-                <option key={sev} value={sev}>
-                  {sev}
-                </option>
-              ))}
-            </select>
+              className="mt-1.5"
+              options={SEVERITIES.map((sev) => ({
+                value: sev,
+                label: sev,
+                dotClassName:
+                  sev === 'Critical'
+                    ? 'bg-rose-500'
+                    : sev === 'High'
+                      ? 'bg-red-500'
+                      : sev === 'Medium'
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-500',
+              }))}
+            />
           </div>
 
           <div>
@@ -382,23 +446,27 @@ export function BugReportForm({
             >
               Priority
             </label>
-            <select
+            <SelectDropdown
               id="bug-priority"
+              ariaLabel="Priority"
               value={values.priority}
-              onChange={(e) =>
-                setValues((prev) => ({
-                  ...prev,
-                  priority: e.target.value as Priority,
-                }))
+              onChange={(priority) =>
+                setValues((prev) => ({ ...prev, priority }))
               }
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              {PRIORITIES.map((pri) => (
-                <option key={pri} value={pri}>
-                  {pri}
-                </option>
-              ))}
-            </select>
+              className="mt-1.5"
+              options={PRIORITIES.map((pri) => ({
+                value: pri,
+                label: pri,
+                dotClassName:
+                  pri === 'Urgent'
+                    ? 'bg-rose-500'
+                    : pri === 'High'
+                      ? 'bg-red-500'
+                      : pri === 'Normal'
+                        ? 'bg-blue-500'
+                        : 'bg-slate-400',
+              }))}
+            />
           </div>
 
           <div>
@@ -408,23 +476,19 @@ export function BugReportForm({
             >
               Environment
             </label>
-            <select
+            <SelectDropdown
               id="bug-environment"
+              ariaLabel="Environment"
               value={values.environment}
-              onChange={(e) =>
-                setValues((prev) => ({
-                  ...prev,
-                  environment: e.target.value as Environment,
-                }))
+              onChange={(environment) =>
+                setValues((prev) => ({ ...prev, environment }))
               }
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              {ENVIRONMENTS.map((env) => (
-                <option key={env} value={env}>
-                  {env}
-                </option>
-              ))}
-            </select>
+              className="mt-1.5"
+              options={ENVIRONMENTS.map((env) => ({
+                value: env,
+                label: env,
+              }))}
+            />
           </div>
         </div>
 
@@ -436,23 +500,27 @@ export function BugReportForm({
             >
               Status
             </label>
-            <select
+            <SelectDropdown
               id="bug-status"
+              ariaLabel="Status"
               value={values.status ?? 'Open'}
-              onChange={(e) =>
-                setValues((prev) => ({
-                  ...prev,
-                  status: e.target.value as ReportStatus,
-                }))
+              onChange={(status) =>
+                setValues((prev) => ({ ...prev, status }))
               }
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white sm:max-w-xs"
-            >
-              {REPORT_STATUSES.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
+              className="mt-1.5 sm:max-w-xs"
+              options={REPORT_STATUSES.map((st) => ({
+                value: st,
+                label: st,
+                dotClassName:
+                  st === 'Open'
+                    ? 'bg-blue-500'
+                    : st === 'In Progress'
+                      ? 'bg-amber-500'
+                      : st === 'Resolved'
+                        ? 'bg-emerald-500'
+                        : 'bg-slate-400',
+              }))}
+            />
           </div>
         )}
 
@@ -538,51 +606,116 @@ export function BugReportForm({
         </div>
 
         <div>
-          <label
-            htmlFor="bug-screenshot"
-            className="block text-sm font-medium text-slate-700 dark:text-slate-200"
-          >
-            Screenshot Attachment{' '}
-            <span className="text-slate-400">(optional, PNG/JPG/WEBP, max 5 MB)</span>
-          </label>
-          <div className="mt-1.5 flex flex-wrap items-center gap-3">
+          <div className="flex items-center justify-between">
             <label
               htmlFor="bug-screenshot"
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="block text-sm font-medium text-slate-700 dark:text-slate-200"
+            >
+              Screenshot Attachments{' '}
+              <span className="text-slate-400">
+                (optional, up to {MAX_SCREENSHOTS} images, PNG/JPG/WEBP, max 5 MB each)
+              </span>
+            </label>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {totalScreenshots} / {MAX_SCREENSHOTS}
+            </span>
+          </div>
+
+          <div className="mt-2">
+            <label
+              htmlFor="bug-screenshot"
+              className={`inline-flex items-center gap-2 rounded-lg border border-dashed px-4 py-2.5 text-sm font-medium transition-colors ${totalScreenshots >= MAX_SCREENSHOTS
+                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-600'
+                  : 'cursor-pointer border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                }`}
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
-              <span>Upload Screenshot</span>
+              <span>
+                {totalScreenshots >= MAX_SCREENSHOTS
+                  ? `Maximum ${MAX_SCREENSHOTS} screenshots attached`
+                  : 'Upload Screenshots'}
+              </span>
               <input
                 id="bug-screenshot"
                 type="file"
+                multiple
+                disabled={totalScreenshots >= MAX_SCREENSHOTS}
                 accept="image/png,image/jpeg,image/webp"
                 onChange={handleFileChange}
                 className="sr-only"
               />
             </label>
-
-            {screenshotFile && (
-              <span className="inline-flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                {screenshotFile.name}
-                <button
-                  type="button"
-                  onClick={() => setScreenshotFile(null)}
-                  aria-label="Remove selected screenshot"
-                  className="hover:text-red-600"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </span>
-            )}
-
-            {!screenshotFile && values.screenshot_path && (
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Existing screenshot attached
-              </span>
-            )}
           </div>
+
+          {(keptPaths.length > 0 || screenshotFiles.length > 0) && (
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+              {keptPaths.map((path, index) => (
+                <div
+                  key={path}
+                  className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
+                >
+                  {keptPreviews[index] ? (
+                    <img
+                      src={keptPreviews[index]}
+                      alt={`Existing screenshot ${index + 1}`}
+                      className="h-24 w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-24 w-full items-center justify-center text-xs text-slate-400">
+                      Loading...
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeKeptPath(index)}
+                    aria-label={`Remove existing screenshot ${index + 1}`}
+                    className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/75 text-white transition-colors hover:bg-red-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <p className="truncate px-2 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                    Saved #{index + 1}
+                  </p>
+                </div>
+              ))}
+
+              {screenshotFiles.map((file, index) => (
+                <div
+                  key={`${file.name}-${file.size}-${index}`}
+                  className="group relative overflow-hidden rounded-xl border border-blue-200 bg-blue-50/40 dark:border-blue-900/60 dark:bg-blue-950/30"
+                >
+                  {filePreviews[index] ? (
+                    <img
+                      src={filePreviews[index]}
+                      alt={`Preview of ${file.name}`}
+                      className="h-24 w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-24 w-full items-center justify-center text-xs text-slate-400">
+                      Preview...
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeNewFile(index)}
+                    aria-label={`Remove ${file.name}`}
+                    className="absolute top-1.5 right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/75 text-white transition-colors hover:bg-red-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                  <p
+                    title={file.name}
+                    className="truncate px-2 py-1 text-[11px] font-medium text-slate-700 dark:text-slate-200"
+                  >
+                    {file.name}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
           {fileError && (
-            <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+            <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
               {fileError}
             </p>
           )}

@@ -55,10 +55,24 @@ export function ForgotPasswordPage() {
           {sent ? (
             <div
               role="status"
-              className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"
+              className="mt-6 space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"
             >
-              Password reset instructions have been sent to{' '}
-              <span className="font-semibold">{email}</span>. Check your inbox.
+              <p>
+                If an account exists for{' '}
+                <span className="font-semibold">{email}</span>, we&apos;ve sent
+                password reset instructions. Please check your inbox and spam
+                folder.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSent(false);
+                  setEmail('');
+                }}
+                className="text-xs font-semibold text-emerald-900 underline hover:no-underline dark:text-emerald-200"
+              >
+                Try a different email
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">

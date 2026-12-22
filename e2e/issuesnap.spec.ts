@@ -51,6 +51,7 @@ test.describe('IssueSnap public flows & theme', () => {
       page.getByText('Please enter a valid email address.'),
     ).toBeVisible();
 
+    await page.getByLabel('Full Name').fill('QA Tester');
     await page.getByLabel('Email Address').fill('qa@example.com');
     await page.getByRole('button', { name: 'Create Account' }).click();
     await expect(

@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { PublicLayout } from '../components/Layout';
+import { useAuth } from '../contexts/AuthContext';
 
 export function HowItWorksPage() {
+  const { user } = useAuth();
   return (
     <PublicLayout>
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
@@ -58,13 +60,30 @@ export function HowItWorksPage() {
           </div>
         </div>
 
-        <div className="mt-8">
-          <Link
-            to="/signup"
-            className="inline-flex rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-          >
-            Create a Free Account
-          </Link>
+        <div className="mt-8 flex flex-wrap gap-3">
+          {user ? (
+            <>
+              <Link
+                to="/dashboard"
+                className="inline-flex rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Go to Dashboard
+              </Link>
+              <Link
+                to="/reports/new"
+                className="inline-flex rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                Report a Bug
+              </Link>
+            </>
+          ) : (
+            <Link
+              to="/signup"
+              className="inline-flex rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              Create a Free Account
+            </Link>
+          )}
         </div>
       </div>
     </PublicLayout>

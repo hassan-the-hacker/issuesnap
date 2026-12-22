@@ -23,7 +23,7 @@ export function ResetPasswordPage() {
 
     if (!policy.valid) {
       setError(
-        'Password must be at least 12 characters with uppercase, lowercase, number, and special character.',
+        'Password must be at least 8 characters with uppercase, lowercase, number, and special character.',
       );
       return;
     }
@@ -53,7 +53,7 @@ export function ResetPasswordPage() {
             Set a new password
           </h1>
           <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
-            Choose a strong password of at least 12 characters.
+            Choose a strong password of at least 8 characters.
           </p>
 
           {error && (

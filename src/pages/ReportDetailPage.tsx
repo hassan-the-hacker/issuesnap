@@ -17,7 +17,8 @@ import {
 import {
   deleteBugReport,
   getBugReport,
-  getScreenshotSignedUrl,
+  getScreenshotSignedUrls,
+  parseScreenshotPaths,
 } from '../lib/bugReportsApi';
 import {
   formatReportAsJson,
@@ -33,7 +34,7 @@ export function ReportDetailPage() {
   const [searchParams] = useSearchParams();
 
   const [report, setReport] = useState<BugReport | null>(null);
-  const [screenshotUrl, setScreenshotUrl] = useState<string | null>(null);
+  const [screenshotUrls, setScreenshotUrls] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedMd, setCopiedMd] = useState(false);
@@ -55,9 +56,12 @@ export function ReportDetailPage() {
         setReport(null);
       } else {
         setReport(data);
-        if (data.screenshot_path) {
-          const signed = await getScreenshotSignedUrl(data.screenshot_path);
-          setScreenshotUrl(signed);
+        const paths = parseScreenshotPaths(data.screenshot_path);
+        if (paths.length > 0) {
+          const signed = await getScreenshotSignedUrls(paths);
+          setScreenshotUrls(signed);
+        } else {
+          setScreenshotUrls([]);
         }
       }
     } catch (err) {
@@ -325,16 +329,28 @@ export function ReportDetailPage() {
               </div>
             )}
 
-            {screenshotUrl && (
+            {screenshotUrls.length > 0 && (
               <div>
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Screenshot Attachment
+                  Screenshot Attachments ({screenshotUrls.length})
                 </h2>
-                <img
-                  src={screenshotUrl}
-                  alt={`Screenshot for ${report.title}`}
-                  className="mt-2 max-h-96 rounded-xl border border-slate-200 object-contain dark:border-slate-800"
-                />
+                <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                  {screenshotUrls.map((url, index) => (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950"
+                    >
+                      <img
+                        src={url}
+                        alt={`Screenshot ${index + 1} for ${report.title}`}
+                        className="max-h-80 w-full object-contain transition-transform duration-150 group-hover:scale-[1.01]"
+                      />
+                    </a>
+                  ))}
+                </div>
               </div>
             )}
           </div>
