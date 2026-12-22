@@ -81,5 +81,5 @@ Bug reports are often vague ("it doesn't work"), missing reproduction steps, env
 
 ## Links
 
-- **Live Vercel URL:** `<add-your-vercel-url>`
+- **Live Vercel URL:** (https://issuesnap-tau.vercel.app/)
 - **GitHub Repository:** `https://github.com/hassan-the-hacker/issuesnap`
